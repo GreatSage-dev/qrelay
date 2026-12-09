@@ -10,7 +10,7 @@ import {
   type Address,
   type Hex,
 } from "viem";
-import { useAccount, useChainId, usePublicClient, useSignTypedData, useWriteContract } from "wagmi";
+import { useAccount, useChainId, usePublicClient, useSignTypedData, useSwitchChain, useWriteContract } from "wagmi";
 import {
   aevumTestnet,
   buildHashChain,
@@ -46,9 +46,11 @@ export default function ConsolePage() {
   const chainId = useChainId();
   const publicClient = usePublicClient();
   const { signTypedDataAsync } = useSignTypedData();
+  const { switchChainAsync } = useSwitchChain();
   const { writeContractAsync } = useWriteContract();
 
   const qrelayAddress = ENV_QRELAY && isAddress(ENV_QRELAY) ? ENV_QRELAY : undefined;
+  const wrongNetwork = Boolean(isConnected && chainId !== aevumTestnet.id);
   const isLiveOnChain = Boolean(isConnected && address && qrelayAddress && chainId === aevumTestnet.id);
 
   const [activeTab, setActiveTab] = useState<TabId>("vault");
@@ -486,6 +488,26 @@ export default function ConsolePage() {
         <div className={`qr-verdict ${verdict.tone === "idle" ? "" : verdict.tone}`} role="status">
           {verdict.text}
         </div>
+
+        {wrongNetwork && (
+          <div
+            className="qr-verdict bad"
+            style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, flexWrap: "wrap" }}
+            role="alert"
+          >
+            <span>
+              WRONG NETWORK · Your wallet is on chain {chainId}. Switch to QDay Aevum Testnet (44005) to send real
+              on-chain transactions.
+            </span>
+            <button
+              type="button"
+              className="qr-pill danger"
+              onClick={() => switchChainAsync({ chainId: aevumTestnet.id })}
+            >
+              Switch to Aevum 44005
+            </button>
+          </div>
+        )}
 
         {/* TAB 1: ARM VAULT */}
         {activeTab === "vault" && (

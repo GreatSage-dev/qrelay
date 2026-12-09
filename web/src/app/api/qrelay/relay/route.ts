@@ -16,17 +16,22 @@ import { aevumTestnet, aevumFork, isAnvilAccount, localAnvil, qrelayAbi } from "
 /**
  * QRelay Backend Gasless Relayer API (`/api/qrelay/relay`)
  *
- * Supports:
- * - GET  /api/qrelay/relay?chainId=44005  -> Relayer status + configured QRelay address
- * - POST /api/qrelay/relay { action: "create" | "pull" | "topUp", ... }
- *
  * Security rails:
- * - Only interacts with configured QRelay contract (no arbitrary forwarding)
- * - Simulates every call via `simulateContract` before spending relayer tQDAY gas
- * - Refuses public Anvil keys on real Aevum testnet (44005)
- * - Submits legacy (type 0) transactions required by QDay Aevum
+ *  1. Only interacts with configured QRelay contract (no arbitrary forwarding).
+ *  2. Rate-limits per IP (10/min), per payer (3/min), daily tx cap (500/day), and in-flight deduplication.
+ *  3. Bounds signature window (<= 1 hour) and label length (<= 64 chars) to prevent calldata gas griefing.
+ *  4. Simulates every call via `simulateContract` before spending relayer tQDAY gas.
+ *  5. Refuses public Anvil keys on real Aevum testnet (44005); submits legacy (type 0) txs.
  */
 export const runtime = "nodejs";
+
+const DEFAULT_AEVUM_QRELAY: Address = "0xd921d154dEfc65FC83601Abbf3c7D0ff3141fA15";
+const MAX_WINDOW_SECONDS = 3600n;
+const MAX_LABEL_CHARS = 64;
+const PER_IP_PER_MINUTE = 10;
+const PER_PAYER_PER_MINUTE = 3;
+const DAILY_TX_LIMIT = Number(process.env.RELAYER_DAILY_TX_LIMIT ?? 500);
+const IN_FLIGHT_MS = 120_000;
 
 const LOCAL_CHAINS = new Set<number>([localAnvil.id, aevumFork.id]);
 const CHAINS_BY_ID = new Map<number, typeof aevumTestnet | typeof aevumFork | typeof localAnvil>([
@@ -50,11 +55,52 @@ function getRelayerAccount(chainId: number): PrivateKeyAccount | undefined {
 function getQRelayAddress(chainId: number): Address | undefined {
   const raw =
     chainId === aevumTestnet.id
-      ? process.env.NEXT_PUBLIC_QRELAY_AEVUM
+      ? (process.env.NEXT_PUBLIC_QRELAY_AEVUM ?? DEFAULT_AEVUM_QRELAY)
       : chainId === aevumFork.id
         ? process.env.NEXT_PUBLIC_QRELAY_FORK
         : process.env.NEXT_PUBLIC_QRELAY_LOCAL;
   return raw && isAddress(raw) ? raw : undefined;
+}
+
+// ---- In-memory rate limits & in-flight deduplication ----
+const hits = new Map<string, number[]>();
+function limited(bucket: string, max: number): boolean {
+  const now = Date.now();
+  const recent = (hits.get(bucket) ?? []).filter((t) => now - t < 60_000);
+  recent.push(now);
+  hits.set(bucket, recent);
+  if (hits.size > 10_000) {
+    for (const [k, times] of hits) if (times.every((t) => now - t >= 60_000)) hits.delete(k);
+  }
+  return recent.length > max;
+}
+
+let day = "";
+let sentToday = 0;
+function overDailyLimit(): boolean {
+  const today = new Date().toISOString().slice(0, 10);
+  if (today !== day) {
+    day = today;
+    sentToday = 0;
+  }
+  return sentToday >= DAILY_TX_LIMIT;
+}
+
+const inFlight = new Map<string, number>();
+function claimInFlight(key: string): boolean {
+  const now = Date.now();
+  for (const [k, t] of inFlight) if (now - t > IN_FLIGHT_MS) inFlight.delete(k);
+  if (inFlight.has(key)) return false;
+  inFlight.set(key, now);
+  return true;
+}
+
+function clientIp(req: Request): string {
+  const trusted = process.env.TRUSTED_IP_HEADER?.trim().toLowerCase();
+  if (trusted) return req.headers.get(trusted)?.split(",")[0]?.trim() || "unknown";
+  const xff = req.headers.get("x-forwarded-for");
+  if (xff) return xff.split(",").at(-1)?.trim() || "unknown";
+  return req.headers.get("x-real-ip")?.trim() || "unknown";
 }
 
 const isUint = (v: unknown): v is string => typeof v === "string" && /^\d{1,78}$/.test(v);
@@ -73,6 +119,10 @@ export async function GET(req: Request) {
 }
 
 export async function POST(req: Request) {
+  if (limited(`ip:${clientIp(req)}`, PER_IP_PER_MINUTE)) {
+    return fail("Too many requests. Wait a minute.", 429);
+  }
+
   let body: Record<string, unknown>;
   try {
     body = await req.json();
@@ -87,13 +137,17 @@ export async function POST(req: Request) {
   const account = getRelayerAccount(chainId);
   const qrelayAddress = getQRelayAddress(chainId);
   if (!account || !qrelayAddress) {
-    return fail("QRelay relayer is not configured for this network.", 503);
+    return fail("QRelay relayer is not configured (set RELAYER_PRIVATE_KEY in environment).", 503);
+  }
+  if (overDailyLimit()) {
+    return fail("Relayer daily transaction limit reached.", 503);
   }
 
   const transport = http();
   const publicClient = createPublicClient({ chain, transport });
   const walletClient = createWalletClient({ account, chain, transport });
 
+  let flightKey = "";
   try {
     const action = body.action;
 
@@ -131,6 +185,20 @@ export async function POST(req: Request) {
         return fail("Malformed create subscription request.");
       }
 
+      if (typeof label === "string" && label.length > MAX_LABEL_CHARS) {
+        return fail(`Subscription label exceeds ${MAX_LABEL_CHARS} characters.`);
+      }
+      const now = BigInt(Math.floor(Date.now() / 1000));
+      if (BigInt(validBefore) > now + MAX_WINDOW_SECONDS) {
+        return fail("Authorization window too long (max 1 hour).");
+      }
+      if (limited(`payer:${payer.toLowerCase()}`, PER_PAYER_PER_MINUTE)) {
+        return fail("Too many requests from this payer address. Wait a minute.", 429);
+      }
+
+      flightKey = `create:${chainId}:${subId.toLowerCase()}`;
+      if (!claimInFlight(flightKey)) return fail("This subscription is already being submitted.", 409);
+
       const { v, r, s, yParity } = parseSignature(signature);
       const vNum = v !== undefined ? Number(v) : 27 + (yParity ?? 0);
 
@@ -150,7 +218,7 @@ export async function POST(req: Request) {
             periodSeconds: BigInt(periodSeconds),
             maxCycles: Number(maxCycles),
             expiresAt: BigInt(expiresAt),
-            label: typeof label === "string" ? label : "QRelay Subscription",
+            label: typeof label === "string" ? label.slice(0, MAX_LABEL_CHARS) : "QRelay Subscription",
           },
           {
             validAfter: BigInt(validAfter),
@@ -164,6 +232,7 @@ export async function POST(req: Request) {
 
       await publicClient.simulateContract(call);
       const hash = await walletClient.writeContract({ ...call, type: "legacy" });
+      sentToday++;
       return NextResponse.json({ hash, action: "create" });
     }
 
@@ -177,6 +246,9 @@ export async function POST(req: Request) {
         return fail("Malformed pull request.");
       }
 
+      flightKey = `pull:${chainId}:${subId.toLowerCase()}:${preimage.toLowerCase()}`;
+      if (!claimInFlight(flightKey)) return fail("This cycle pull is already being submitted.", 409);
+
       const call = {
         account,
         address: qrelayAddress,
@@ -187,6 +259,7 @@ export async function POST(req: Request) {
 
       await publicClient.simulateContract(call);
       const hash = await walletClient.writeContract({ ...call, type: "legacy" });
+      sentToday++;
       return NextResponse.json({ hash, action: "pull" });
     }
 
@@ -202,6 +275,14 @@ export async function POST(req: Request) {
       ) {
         return fail("Malformed topUp request.");
       }
+
+      const now = BigInt(Math.floor(Date.now() / 1000));
+      if (BigInt(validBefore) > now + MAX_WINDOW_SECONDS) {
+        return fail("Authorization window too long (max 1 hour).");
+      }
+
+      flightKey = `topUp:${chainId}:${subId.toLowerCase()}:${topUpId.toLowerCase()}`;
+      if (!claimInFlight(flightKey)) return fail("This top-up is already being submitted.", 409);
 
       const { v, r, s, yParity } = parseSignature(signature);
       const vNum = v !== undefined ? Number(v) : 27 + (yParity ?? 0);
@@ -221,11 +302,13 @@ export async function POST(req: Request) {
 
       await publicClient.simulateContract(call);
       const hash = await walletClient.writeContract({ ...call, type: "legacy" });
+      sentToday++;
       return NextResponse.json({ hash, action: "topUp" });
     }
 
     return fail("Unknown action. Expected 'create', 'pull', or 'topUp'.");
   } catch (e) {
+    if (flightKey) inFlight.delete(flightKey);
     const msg = e instanceof BaseError ? e.shortMessage || e.message : String(e);
     return fail(msg, 400);
   }
