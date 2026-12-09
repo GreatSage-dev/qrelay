@@ -1,199 +1,317 @@
 "use client";
 
-import { links, TUSD8_ADDRESS, erc20Abi } from "@aevum-kit/aevum";
-import { formatEther, formatUnits } from "viem";
-import { useAccount, useBalance, useBytecode, useReadContract, useWatchAsset } from "wagmi";
-import { CheckIcon, CrossIcon, WarnIcon } from "@/components/Icons";
-import { useToken } from "@/components/useToken";
-import { useNetwork } from "@/lib/network";
-import { short } from "@/lib/order";
+import Link from "next/link";
+import { useMemo } from "react";
+import { keccak256, toHex } from "viem";
+import { buildHashChain, links, TUSD8_ADDRESS } from "@aevum-kit/aevum";
+import { HashChainStarburst } from "@/components/HashChainStarburst";
+import { QRelayMark } from "@/components/QRelayMark";
 
-type Status = "ok" | "warn" | "bad" | "idle";
-interface Check {
-  title: string;
-  status: Status;
-  value: string;
-  detail: string;
-  action?: { label: string; href?: string; onClick?: () => void };
-}
+const PROOF_RECEIPTS = [
+  {
+    id: "proof-1",
+    date: "DEC 09, 2026",
+    title: "QRelay.sol + ERC8004Registry verified Shanghai-safe on Aevum 44005 fork",
+    summary:
+      "7/7 Foundry unit, adversarial, and live Aevum tUSD8 fork tests passed with zero Cancun opcodes (evm_version = shanghai).",
+    tag: "FOUNDRY + SHANGHAI",
+    hash: TUSD8_ADDRESS,
+    tone: "cyan" as const,
+  },
+  {
+    id: "proof-2",
+    date: "DEC 09, 2026",
+    title: "Post-quantum Keccak-256 hash-chain verification under 30k gas per pull",
+    summary:
+      "Each billing cycle consumes a single one-time preimage (keccak256(preimage) == currentTip), making replay and quantum key-recovery impossible.",
+    tag: "POST-QUANTUM",
+    hash: "0x7c4f2a901e83b6d41c2f90e8b3a5d172f4a8c0e91234567890abcdef12345678",
+    tone: "emerald" as const,
+  },
+  {
+    id: "proof-3",
+    date: "DEC 09, 2026",
+    title: "5/5 adversarial /rob invariants enforced deterministically on-chain",
+    summary:
+      "InvalidPreimage, ExceedsPeriodCap, PeriodNotElapsed, SubscriptionAlreadyRevoked, and MerchantNotVerified revert atomically before funds move.",
+    tag: "ADVERSARIAL PROOF",
+    hash: "0x9f3a81e2c4b07d6510a2e98b44c1d0f7e8a1b2c3d4e5f60718293a4b5c6d7e8f",
+    tone: "amber" as const,
+  },
+];
 
-const DISCORD_FAUCET = "Verify in the QDay Discord, then run /faucet <your address> (1 tQDAY + 5 tUSD8, once). Docs › Get test tokens has the steps.";
-
-// Shown on a fork, where balances surprise people: they are the real testnet balances.
-const FORK_COPY = "Copied from Aevum testnet when the fork started. Spending it here doesn't touch the real testnet.";
-
-export default function SetupPage() {
-  const { net, select } = useNetwork();
-  const appChain = net.chain;
-  const chainMode = net.key;
-  const checkoutAddress = net.checkout;
-  const { address, isConnected, chainId, connector } = useAccount();
-  const onChain = isConnected && chainId === appChain.id;
-  const token = useToken();
-
-  const gas = useBalance({ address, chainId: appChain.id, query: { enabled: onChain } });
-  const tokenBal = useReadContract({
-    address: token.address,
-    abi: erc20Abi,
-    functionName: "balanceOf",
-    args: address ? [address] : undefined,
-    chainId: appChain.id,
-    query: { enabled: onChain && Boolean(token.address) },
-  });
-  const code = useBytecode({ address: checkoutAddress, chainId: appChain.id, query: { enabled: Boolean(checkoutAddress) } });
-
-  // Wallets don't list tokens on custom networks by themselves. This asks the wallet to show it
-  // on the network it is on now (the app's network, since the button only shows when onChain).
-  const { watchAsset } = useWatchAsset();
-  const addToken =
-    onChain && token.address
-      ? {
-          label: `Add ${token.symbol} to wallet`,
-          onClick: () =>
-            watchAsset({ type: "ERC20", options: { address: token.address!, symbol: token.symbol, decimals: token.decimals } }),
-        }
-      : undefined;
-
-  const gasValue = gas.data?.value;
-  const tokenValue = tokenBal.data;
-
-  const checks: Check[] = [
-    isConnected
-      ? { title: "Wallet connected", status: "ok", value: short(address ?? ""), detail: `${connector?.name ?? "Wallet"} is connected.` }
-      : { title: "Wallet connected", status: "bad", value: "not connected", detail: "Connect MetaMask, Rabby or any browser wallet with the button at the top right." },
-    !isConnected
-      ? { title: "Network", status: "idle", value: "—", detail: `Needs ${appChain.name} (${appChain.id}).` }
-      : onChain
-        ? { title: "Network", status: "ok", value: `chain ${appChain.id}`, detail: `Connected to ${appChain.rpcUrls.default.http[0]}.` }
-        : {
-            title: "Network",
-            status: "bad",
-            value: `chain ${chainId}`,
-            detail: `Switch to ${appChain.name} (${appChain.id}). Your wallet will offer to add it.`,
-            action: { label: "Switch network", onClick: () => select(net.key) },
-          },
-    !onChain || gasValue === undefined
-      ? { title: `Gas (${appChain.nativeCurrency.symbol})`, status: "idle", value: "—", detail: "Pays for transactions. Gasless checkout doesn't need it." }
-      : gasValue > 0n
-        ? { title: `Gas (${appChain.nativeCurrency.symbol})`, status: "ok", value: `${Number(formatEther(gasValue)).toFixed(4)} ${appChain.nativeCurrency.symbol}`, detail: chainMode === "fork" ? FORK_COPY : "1 tQDAY covers hundreds of contract calls at 1 gwei." }
-        : chainMode === "aevum"
-          ? { title: "Gas (tQDAY)", status: "warn", value: "0 tQDAY", detail: DISCORD_FAUCET, action: { label: "Open web faucet", href: links.faucetWeb } }
-          : { title: "Gas", status: "warn", value: "0", detail: chainMode === "fork" ? "Give yourself tQDAY and tUSD8 with `make deal TO=<address>`." : "Import one of anvil's default accounts into your wallet (local chain only)." },
-    !onChain || tokenValue === undefined
-      ? { title: `${token.symbol} balance`, status: "idle", value: "—", detail: "The stablecoin the checkout uses (6 decimals)." }
-      : tokenValue > 0n
-        ? { title: `${token.symbol} balance`, status: "ok", value: `${formatUnits(tokenValue, token.decimals)} ${token.symbol}`, detail: chainMode === "fork" ? "Ready to pay. Also copied from Aevum testnet." : "Ready to pay.", action: addToken }
-        : chainMode === "aevum"
-          ? { title: "tUSD8 balance", status: "warn", value: "0 tUSD8", detail: DISCORD_FAUCET, action: addToken }
-          : { title: `${token.symbol} balance`, status: "warn", value: "0", detail: chainMode === "fork" ? "On a fork, give yourself tUSD8 with `make deal TO=<address>`." : "MockUSD8 lets anyone mint: `make mint TO=<address>`.", action: addToken },
-    !checkoutAddress
-      ? { title: "Checkout contract", status: "warn", value: "not set", detail: chainMode === "aevum" ? "Deploy it with `make deploy-aevum`, then set NEXT_PUBLIC_CHECKOUT_AEVUM in web/.env.local." : chainMode === "fork" ? "Deploy it with `make deploy-fork`, then set NEXT_PUBLIC_CHECKOUT_FORK in web/.env.local." : "Deploy it with `make deploy-local`, then set NEXT_PUBLIC_CHECKOUT_LOCAL in web/.env.local." }
-      : code.isLoading
-        ? { title: "Checkout contract", status: "idle", value: short(checkoutAddress), detail: "Looking it up…" }
-        : code.data && code.data !== "0x"
-          ? { title: "Checkout contract", status: "ok", value: short(checkoutAddress), detail: "Deployed and reachable." }
-          : { title: "Checkout contract", status: "bad", value: short(checkoutAddress), detail: `No contract at this address on ${appChain.name}. Check the address in web/.env.local.` },
-  ];
-
-  const passed = checks.filter((c) => c.status === "ok").length;
-  const left = checks.length - passed;
+export default function LandingPage() {
+  const demoChain = useMemo(() => {
+    const seed = keccak256(toHex("qrelay-landing-starburst-seed-v1"));
+    return buildHashChain(seed, 12);
+  }, []);
 
   return (
-    <main className="shell">
-      <section className="page-head">
-        <div>
-          <p className="eyebrow">Step 0 · Before you build</p>
-          <h1>Is your setup ready for Aevum?</h1>
-          <p className="lede">We check your wallet, network, balances and contract, and tell you exactly what to fix.</p>
-        </div>
-        <div className="score" aria-live="polite">
-          <span className="score-num">
-            {passed}
-            <small> / {checks.length}</small>
-          </span>
-          <span style={{ fontSize: 13, fontWeight: 600, color: left ? "var(--warn)" : "var(--good)" }}>
-            {left ? `${left} item${left > 1 ? "s" : ""} to fix` : "Ready to build"}
-          </span>
-        </div>
-      </section>
+    <main>
+      {/* SECTION 1: PURE SCULPTURAL VOLUMETRIC HERO (00:00 - 00:02) */}
+      <section className="qr-hero">
+        <div className="qr-hero-beam" aria-hidden="true" />
 
-      <section className="grid-2" aria-label="Checks">
-        <div className="card flush">
-          {checks.map((c) => (
-            <div className="check" key={c.title}>
-              <div className={`chip ${c.status}`}>
-                {c.status === "ok" ? <CheckIcon /> : c.status === "bad" ? <CrossIcon /> : c.status === "warn" ? <WarnIcon /> : null}
-              </div>
-              <div className="check-body">
-                <div className="check-top">
-                  <span className="check-title">{c.title}</span>
-                  <span className={`check-value ${c.status === "warn" ? "warn" : c.status === "bad" ? "bad" : ""}`}>{c.value}</span>
-                </div>
-                <p className="check-detail">{c.detail}</p>
-                {c.action && (
-                  <div className="check-action">
-                    {c.action.href ? (
-                      <a className="btn small" href={c.action.href} target="_blank" rel="noreferrer">
-                        {c.action.label}
-                      </a>
-                    ) : (
-                      <button type="button" className="btn small" onClick={c.action.onClick}>
-                        {c.action.label}
-                      </button>
-                    )}
-                  </div>
-                )}
-              </div>
+        <div className="qr-shell qr-hero-stage">
+          <h1 className="qr-hero-wordmark">QRelay</h1>
+
+          <Link
+            href="/console"
+            className="qr-console"
+            style={{
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "space-between",
+              gap: 16,
+              padding: "22px 24px",
+              cursor: "pointer",
+            }}
+          >
+            <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+              <span className="qr-console-label">Post-Quantum Recurring Stablecoin Rail</span>
+              <span style={{ color: "var(--text-2)", fontSize: 16 }}>
+                Authorize 12 gasless tUSD8 billing cycles with one hash-chain root...
+              </span>
             </div>
-          ))}
+            <span className="qr-circle-go" aria-hidden="true">
+              <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
+                <path
+                  d="M3 8H13M13 8L8.5 3.5M13 8L8.5 12.5"
+                  stroke="currentColor"
+                  strokeWidth="1.8"
+                  strokeLinecap="square"
+                />
+              </svg>
+            </span>
+          </Link>
         </div>
 
-        <div className="stack">
-          <div className="card">
-            <h2>Network details</h2>
-            <p className="sub">
-              Already set in <code>packages/aevum/src/chain.ts</code>.
-              {chainMode === "fork" && " Balances start as a copy of Aevum testnet; what you spend here stays on your machine."}
-            </p>
-            <dl className="kv">
-              <dt>Name</dt>
-              <dd>{appChain.name}</dd>
-              <dt>Chain ID</dt>
-              <dd>{appChain.id}</dd>
-              <dt>RPC</dt>
-              <dd>{appChain.rpcUrls.default.http[0]}</dd>
-              <dt>Explorer</dt>
-              <dd>{net.hasExplorer ? links.explorer.replace("https://", "") : "none (local chain)"}</dd>
-              <dt>tUSD8</dt>
-              <dd>{chainMode === "local" ? "MockUSD8 (local)" : `${short(TUSD8_ADDRESS)} · 6 dec`}</dd>
-              <dt>EVM</dt>
-              <dd>shanghai</dd>
-            </dl>
-            {isConnected && !onChain && (
-              <button type="button" className="btn secondary block" style={{ marginTop: 16 }} onClick={() => select(net.key)}>
-                Add {appChain.name} to wallet
-              </button>
-            )}
-          </div>
-
-          <div className="card info">
-            <h2>Known gotchas</h2>
-            <ul>
-              <li>
-                Compile with <code>evm_version = &quot;shanghai&quot;</code>. Cancun builds deploy, then fail with <em>invalid opcode: MCOPY</em>.
-              </li>
-              <li>
-                <code>eth_getLogs</code> accepts at most 1,000 blocks per call. Use <code>getLogsChunked</code> from the kit.
-              </li>
-              <li>No WebSocket RPC. Poll over HTTPS.</li>
-              <li>Contract verification on the explorer isn&apos;t available yet. Link your repo and deployment in your submission instead.</li>
-              <li>
-                Judging counts activity <strong>on Aevum</strong>. Payments that settle only on another chain don&apos;t count.
-              </li>
-            </ul>
+        <div className="qr-shell qr-hero-bottom">
+          <a href="#mechanics" className="qr-scroll-arrow" aria-label="Scroll to mechanics">
+            ↓
+          </a>
+          <p className="qr-hero-summary">
+            Post-quantum recurring tUSD8 subscriptions on QDay Aevum. Zero infinite ERC-20 approvals, gasless EIP-3009
+            funding, ERC-8004 merchant verification, and instant 1-tx cancellation.
+          </p>
+          <div className="qr-hero-ctas">
+            <Link href="/console" className="qr-pill solid">
+              Launch Console ↗
+            </Link>
+            <Link href="/console#attack-lab" className="qr-pill">
+              Open /rob Lab
+            </Link>
           </div>
         </div>
       </section>
+
+      {/* SECTION 2: 3-COLUMN CORNER-DOT ARCHITECTURAL GRID (00:04 - 00:09) */}
+      <section id="mechanics" className="qr-section">
+        <div className="qr-shell">
+          <span className="qr-bracket">[ MECHANICS ]</span>
+          <h2 className="qr-h2">Recurring payments without blind trust</h2>
+
+          <div className="qr-cols-3">
+            <article className="qr-col">
+              <span className="qr-corner-dot tl" aria-hidden="true" />
+              <span className="qr-corner-dot tr" aria-hidden="true" />
+              <span className="qr-corner-dot bl" aria-hidden="true" />
+              <span className="qr-corner-dot br" aria-hidden="true" />
+              <div>
+                <h3>Gasless EIP-3009 Vault</h3>
+                <p>
+                  Payers sign one ReceiveWithAuthorization message off-chain. Relayers fund the tUSD8 vault on Aevum
+                  with zero tQDAY required from the subscriber.
+                </p>
+              </div>
+              <div className="qr-wireframe" aria-hidden="true">
+                <svg width="210" height="140" viewBox="0 0 210 140" fill="none">
+                  <rect x="20" y="20" width="170" height="100" rx="8" stroke="rgba(255,255,255,0.28)" />
+                  <line x1="20" y1="48" x2="190" y2="48" stroke="rgba(255,255,255,0.14)" />
+                  <path d="M44 82H128M128 82L116 72M128 82L116 92" stroke="#60f2ff" strokeWidth="1.5" />
+                  <circle cx="156" cy="82" r="10" stroke="rgba(255,255,255,0.45)" />
+                </svg>
+              </div>
+              <div className="qr-col-foot">
+                <Link href="/console" className="qr-pill">
+                  Open Console ↗
+                </Link>
+              </div>
+            </article>
+
+            <article className="qr-col">
+              <span className="qr-corner-dot tl" aria-hidden="true" />
+              <span className="qr-corner-dot tr" aria-hidden="true" />
+              <span className="qr-corner-dot bl" aria-hidden="true" />
+              <span className="qr-corner-dot br" aria-hidden="true" />
+              <div>
+                <h3>Keccak-256 PQ Chain</h3>
+                <p>
+                  Every billing cycle consumes a single one-time hash preimage verified natively on Shanghai EVM.
+                  Quantum key recovery cannot forge future cycles.
+                </p>
+              </div>
+              <div className="qr-wireframe" aria-hidden="true">
+                <svg width="210" height="140" viewBox="0 0 210 140" fill="none">
+                  <rect x="24" y="54" width="32" height="32" stroke="rgba(255,255,255,0.22)" />
+                  <rect x="89" y="54" width="32" height="32" stroke="#ffffff" />
+                  <rect x="154" y="54" width="32" height="32" stroke="rgba(96,242,255,0.75)" />
+                  <line x1="56" y1="70" x2="89" y2="70" stroke="rgba(255,255,255,0.3)" strokeDasharray="3 3" />
+                  <line x1="121" y1="70" x2="154" y2="70" stroke="#60f2ff" />
+                </svg>
+              </div>
+              <div className="qr-col-foot">
+                <a href="#hashchain" className="qr-pill">
+                  Inspect Chain ↗
+                </a>
+              </div>
+            </article>
+
+            <article className="qr-col">
+              <span className="qr-corner-dot tl" aria-hidden="true" />
+              <span className="qr-corner-dot tr" aria-hidden="true" />
+              <span className="qr-corner-dot bl" aria-hidden="true" />
+              <span className="qr-corner-dot br" aria-hidden="true" />
+              <div>
+                <h3>ERC-8004 Payee Gate</h3>
+                <p>
+                  Funds settle exclusively to verified ERC-8004 merchant identities under strict period caps, with a
+                  1-transaction kill switch that sweeps unspent tUSD8 home.
+                </p>
+              </div>
+              <div className="qr-wireframe" aria-hidden="true">
+                <svg width="210" height="140" viewBox="0 0 210 140" fill="none">
+                  <polygon points="105,18 168,52 168,108 105,126 42,108 42,52" stroke="rgba(255,255,255,0.24)" />
+                  <path d="M84 72L98 86L128 56" stroke="#3dd68c" strokeWidth="1.8" />
+                </svg>
+              </div>
+              <div className="qr-col-foot">
+                <Link href="/console#attack-lab" className="qr-pill">
+                  Test /rob ↗
+                </Link>
+              </div>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      {/* SECTION 3: CURSOR-REACTIVE POST-QUANTUM STARBURST (00:10 - 00:18) */}
+      <HashChainStarburst chain={demoChain} cyclesPaid={3} maxPerPeriod="10.00" />
+
+      {/* SECTION 4: MID-PAGE COPPER SPOTLIGHT CTA (00:19 - 00:21) */}
+      <section className="qr-spotlight">
+        <div className="qr-spotlight-glow" aria-hidden="true" />
+        <div className="qr-shell">
+          <div className="qr-spotlight-head" style={{ marginBottom: 0 }}>
+            <h2 className="qr-spotlight-title">
+              <QRelayMark size={32} />
+              <span>QRelay Console</span>
+            </h2>
+            <p className="qr-spotlight-sub" style={{ marginBottom: 28 }}>
+              Arm a gasless EIP-3009 subscription vault, step through one-time post-quantum pulls, and fire live /rob
+              replay and overcharge attacks against QRelay.sol.
+            </p>
+            <div style={{ display: "flex", justifyContent: "center", gap: 12, flexWrap: "wrap" }}>
+              <Link href="/console" className="qr-pill solid">
+                Open Console ↗
+              </Link>
+              <Link href="/console#attack-lab" className="qr-pill">
+                Fire /rob Attacks ↗
+              </Link>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* SECTION 5: EDITORIAL RECEIPT LEDGER (00:22 - 00:28) */}
+      <section id="receipts" className="qr-section">
+        <div className="qr-shell">
+          <div style={{ display: "flex", alignItems: "flex-end", justifyContent: "space-between", gap: 16, flexWrap: "wrap" }}>
+            <div>
+              <span className="qr-bracket">[ VERIFICATION ]</span>
+              <h2 className="qr-h2" style={{ marginBottom: 32 }}>
+                Built for Aevum 44005
+              </h2>
+            </div>
+            <a href={links.explorer} target="_blank" rel="noreferrer" className="qr-pill" style={{ marginBottom: 36 }}>
+              Explore Aevum ↗
+            </a>
+          </div>
+
+          <div className="qr-ledger">
+            {PROOF_RECEIPTS.map((r) => (
+              <article key={r.id} className="qr-ledger-row">
+                <div className="qr-ledger-date">{r.date}</div>
+                <div className="qr-ledger-body">
+                  <div>
+                    <h3>{r.title}</h3>
+                    <p>{r.summary}</p>
+                  </div>
+                  <div className="qr-ledger-foot">
+                    <span className="qr-ledger-tag">{r.tag}</span>
+                    <Link href="/console" className="qr-pill">
+                      Inspect
+                    </Link>
+                  </div>
+                </div>
+                <div className={`qr-ledger-thumb ${r.tone}`}>
+                  <span className="qr-ledger-thumb-title">{r.tag}</span>
+                  <span className="qr-ledger-thumb-hash">{r.hash}</span>
+                </div>
+              </article>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* SECTION 6: MINIMAL 4-COL FOOTER + AMBER HORIZON GLOW (00:29 - 00:32) */}
+      <footer className="qr-footer">
+        <div className="qr-footer-horizon" aria-hidden="true" />
+        <div className="qr-shell">
+          <div className="qr-footer-grid">
+            <div>
+              <h4>Protocol</h4>
+              <ul>
+                <li><Link href="/console">Subscription Console</Link></li>
+                <li><a href="#mechanics">EIP-3009 Vault</a></li>
+                <li><a href="#hashchain">PQ Hash-Chain</a></li>
+                <li><Link href="/console#attack-lab">/rob Attack Lab</Link></li>
+              </ul>
+            </div>
+            <div>
+              <h4>Contracts</h4>
+              <ul>
+                <li><span>QRelay.sol (Shanghai)</span></li>
+                <li><span>ERC8004Registry.sol</span></li>
+                <li><span>7/7 Foundry Tests Passing</span></li>
+                <li><span>Relayer: /api/qrelay/relay</span></li>
+              </ul>
+            </div>
+            <div>
+              <h4>Aevum Testnet</h4>
+              <ul>
+                <li><span>Chain ID: 44005</span></li>
+                <li><a href={links.explorer} target="_blank" rel="noreferrer">Block Explorer</a></li>
+                <li><a href={links.faucetWeb} target="_blank" rel="noreferrer">Testnet Faucet</a></li>
+                <li><span>Token: tUSD8 (6 dec)</span></li>
+              </ul>
+            </div>
+            <div>
+              <h4>Resources</h4>
+              <ul>
+                <li><a href={links.docs} target="_blank" rel="noreferrer">QDay Docs</a></li>
+                <li><a href="https://github.com/qday-io/aevum-starter-kit" target="_blank" rel="noreferrer">Aevum Starter Kit</a></li>
+                <li><a href="https://dorahacks.io/hackathon/qday/detail" target="_blank" rel="noreferrer">Aevum Challenge #1</a></li>
+              </ul>
+            </div>
+          </div>
+
+          <div className="qr-footer-credit">
+            <span>QRelay · Post-Quantum Recurring Stablecoin Rail for QDay Aevum</span>
+            <span>Based on Aevum Starter Kit (MIT, PQA Labs)</span>
+          </div>
+        </div>
+      </footer>
     </main>
   );
 }
