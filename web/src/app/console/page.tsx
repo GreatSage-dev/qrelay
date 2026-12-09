@@ -38,8 +38,8 @@ interface ActivityRow {
   tone: "cyan" | "amber" | "emerald";
 }
 
-const ENV_QRELAY = process.env.NEXT_PUBLIC_QRELAY_AEVUM as Address | undefined;
-const ENV_MERCHANT = process.env.NEXT_PUBLIC_DEFAULT_MERCHANT as Address | undefined;
+const ENV_QRELAY = (process.env.NEXT_PUBLIC_QRELAY_AEVUM ?? "0xd921d154dEfc65FC83601Abbf3c7D0ff3141fA15") as Address;
+const ENV_MERCHANT = (process.env.NEXT_PUBLIC_DEFAULT_MERCHANT ?? "0x077481028839d2CaBFED2eC7678F89B419124a91") as Address;
 
 export default function ConsolePage() {
   const { address, isConnected } = useAccount();

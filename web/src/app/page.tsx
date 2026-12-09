@@ -12,31 +12,31 @@ const PROOF_RECEIPTS = [
   {
     id: "proof-1",
     date: "DEC 09, 2026",
-    title: "QRelay.sol + ERC8004Registry verified Shanghai-safe on Aevum 44005 fork",
+    title: "Gasless EIP-3009 subscription vault armed on Aevum 44005 (0 tQDAY)",
     summary:
-      "7/7 Foundry unit, adversarial, and live Aevum tUSD8 fork tests passed with zero Cancun opcodes (evm_version = shanghai).",
-    tag: "FOUNDRY + SHANGHAI",
-    hash: TUSD8_ADDRESS,
+      "Locked 0.30 tUSD8 with a Keccak-256 post-quantum hash-chain root on QRelay.sol (0xd921...fA15) via EIP-3009 ReceiveWithAuthorization.",
+    tag: "AEVUM 44005 TX",
+    hash: "0xcfd5cdeaa8e305678c6f0559a00dc26d5220959fdc8838d0483d85fdf213262d",
     tone: "cyan" as const,
   },
   {
     id: "proof-2",
     date: "DEC 09, 2026",
-    title: "Post-quantum Keccak-256 hash-chain verification under 30k gas per pull",
+    title: "Cycle #1 post-quantum hash-chain pull settled 0.10 tUSD8 on-chain",
     summary:
-      "Each billing cycle consumes a single one-time preimage (keccak256(preimage) == currentTip), making replay and quantum key-recovery impossible.",
-    tag: "POST-QUANTUM",
-    hash: "0x7c4f2a901e83b6d41c2f90e8b3a5d172f4a8c0e91234567890abcdef12345678",
+      "Verified keccak256(preimage) == currentTip natively on Shanghai EVM and settled 0.10 tUSD8 to ERC-8004 verified merchant.",
+    tag: "POST-QUANTUM PULL",
+    hash: "0x0e13e05898087ce6f295f9d68cba74a823b4560abcae79b38c96a7baa4256033",
     tone: "emerald" as const,
   },
   {
     id: "proof-3",
     date: "DEC 09, 2026",
-    title: "5/5 adversarial /rob invariants enforced deterministically on-chain",
+    title: "1-Tx Kill Switch revoked vault & swept 0.20 tUSD8 back to payer",
     summary:
-      "InvalidPreimage, ExceedsPeriodCap, PeriodNotElapsed, SubscriptionAlreadyRevoked, and MerchantNotVerified revert atomically before funds move.",
-    tag: "ADVERSARIAL PROOF",
-    hash: "0x9f3a81e2c4b07d6510a2e98b44c1d0f7e8a1b2c3d4e5f60718293a4b5c6d7e8f",
+      "Executed QRelay.revoke(subId) on Aevum 44005, returning all unspent tUSD8 immediately and blocking future preimage pulls.",
+    tag: "1-TX REVOKE",
+    hash: "0x79c76d74c110063276954e185fd1df2095627d3fd47d293110c9144eb0630ee4",
     tone: "amber" as const,
   },
 ];
