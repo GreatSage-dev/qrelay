@@ -4,7 +4,19 @@
 
 You fund a vault once with zero gas (`EIP-3009`, `0 tQDAY`) and lock in a 12-cycle `Keccak-256` hash chain. An `ERC-8004` verified merchant pulls up to `maxPerPeriod` per cycle, and one transaction revokes the vault and returns unspent `tUSD8`.
 
-## Live on Aevum Testnet (`44005`)
+**Live App:** https://useqrelay.vercel.app/ · **Console:** https://useqrelay.vercel.app/console
+
+## Architecture
+
+```mermaid
+flowchart LR
+  P["Payer (0 tQDAY)"] -->|"1. Sign EIP-3009 + H^N(seed)"| R["/api/qrelay/relay"]
+  R -->|"2. createSubscriptionWithAuthorization"| Q["QRelay.sol (Shanghai)"]
+  M["ERC-8004 Merchant"] -->|"3. pull(subId, amount, preimage)"| Q
+  Q -->|"4. Verify keccak256(preimage) & ERC-8004"| T["Transfer tUSD8"]
+```
+
+## Live Proof (Aevum Testnet `44005`)
 
 | What | Address / Tx Hash | Explorer |
 | :--- | :--- | :--- |
@@ -20,7 +32,9 @@ You fund a vault once with zero gas (`EIP-3009`, `0 tQDAY`) and lock in a 12-cyc
 - **Implemented (`44005`):** `QRelay.sol`, `ERC8004Registry.sol`, `/api/qrelay/relay`, `/console`, and 5 `/rob` reverts (`InvalidPreimage`, `ExceedsPeriodCap`, `PeriodNotElapsed`, `SubscriptionAlreadyRevoked`, `MerchantNotVerified`).
 - **Future:** Swap in-memory relayer rate limits to Redis for mainnet.
 
-## Quickstart
+## Quickstart & Env Vars
+
+Set `web/.env.local`: `NEXT_PUBLIC_NETWORKS=aevum`, `NEXT_PUBLIC_QRELAY_AEVUM=0xd921d154dEfc65FC83601Abbf3c7D0ff3141fA15`, `RELAYER_PRIVATE_KEY=<key>`.
 
 ```bash
 cd contracts && forge test --match-contract QRelayTest -vv && forge test --match-contract QRelayForkTest -vv
