@@ -6,6 +6,7 @@ import { keccak256, toHex } from "viem";
 import { buildHashChain, links, TUSD8_ADDRESS } from "@aevum-kit/aevum";
 import { HashChainStarburst } from "@/components/HashChainStarburst";
 import { QRelayMark } from "@/components/QRelayMark";
+import { ScrollReveal } from "@/components/ScrollReveal";
 
 const PROOF_RECEIPTS = [
   {
@@ -112,85 +113,91 @@ export default function LandingPage() {
           <h2 className="qr-h2">Recurring payments without blind trust</h2>
 
           <div className="qr-cols-3">
-            <article className="qr-col">
-              <span className="qr-corner-dot tl" aria-hidden="true" />
-              <span className="qr-corner-dot tr" aria-hidden="true" />
-              <span className="qr-corner-dot bl" aria-hidden="true" />
-              <span className="qr-corner-dot br" aria-hidden="true" />
-              <div>
-                <h3>Gasless EIP-3009 Vault</h3>
-                <p>
-                  Payers sign one ReceiveWithAuthorization message off-chain. Relayers fund the tUSD8 vault on Aevum
-                  with zero tQDAY required from the subscriber.
-                </p>
-              </div>
-              <div className="qr-wireframe" aria-hidden="true">
-                <svg width="210" height="140" viewBox="0 0 210 140" fill="none">
-                  <rect x="20" y="20" width="170" height="100" rx="8" stroke="rgba(255,255,255,0.28)" />
-                  <line x1="20" y1="48" x2="190" y2="48" stroke="rgba(255,255,255,0.14)" />
-                  <path d="M44 82H128M128 82L116 72M128 82L116 92" stroke="#60f2ff" strokeWidth="1.5" />
-                  <circle cx="156" cy="82" r="10" stroke="rgba(255,255,255,0.45)" />
-                </svg>
-              </div>
-              <div className="qr-col-foot">
-                <Link href="/console" className="qr-pill">
-                  Open Console ↗
-                </Link>
-              </div>
-            </article>
+            <ScrollReveal direction="diag-left" delayMs={0}>
+              <article className="qr-col">
+                <span className="qr-corner-dot tl" aria-hidden="true" />
+                <span className="qr-corner-dot tr" aria-hidden="true" />
+                <span className="qr-corner-dot bl" aria-hidden="true" />
+                <span className="qr-corner-dot br" aria-hidden="true" />
+                <div>
+                  <h3>Gasless EIP-3009 Vault</h3>
+                  <p>
+                    Payers sign one ReceiveWithAuthorization message off-chain. Relayers fund the tUSD8 vault on Aevum
+                    with zero tQDAY required from the subscriber.
+                  </p>
+                </div>
+                <div className="qr-wireframe" aria-hidden="true">
+                  <svg width="210" height="140" viewBox="0 0 210 140" fill="none">
+                    <rect x="20" y="20" width="170" height="100" rx="8" stroke="rgba(255,255,255,0.28)" />
+                    <line x1="20" y1="48" x2="190" y2="48" stroke="rgba(255,255,255,0.14)" />
+                    <path d="M44 82H128M128 82L116 72M128 82L116 92" stroke="#60f2ff" strokeWidth="1.5" />
+                    <circle cx="156" cy="82" r="10" stroke="rgba(255,255,255,0.45)" />
+                  </svg>
+                </div>
+                <div className="qr-col-foot">
+                  <Link href="/console" className="qr-pill">
+                    Open Console ↗
+                  </Link>
+                </div>
+              </article>
+            </ScrollReveal>
 
-            <article className="qr-col">
-              <span className="qr-corner-dot tl" aria-hidden="true" />
-              <span className="qr-corner-dot tr" aria-hidden="true" />
-              <span className="qr-corner-dot bl" aria-hidden="true" />
-              <span className="qr-corner-dot br" aria-hidden="true" />
-              <div>
-                <h3>Keccak-256 PQ Chain</h3>
-                <p>
-                  Every billing cycle consumes a single one-time hash preimage verified natively on Shanghai EVM.
-                  Quantum key recovery cannot forge future cycles.
-                </p>
-              </div>
-              <div className="qr-wireframe" aria-hidden="true">
-                <svg width="210" height="140" viewBox="0 0 210 140" fill="none">
-                  <rect x="24" y="54" width="32" height="32" stroke="rgba(255,255,255,0.22)" />
-                  <rect x="89" y="54" width="32" height="32" stroke="#ffffff" />
-                  <rect x="154" y="54" width="32" height="32" stroke="rgba(96,242,255,0.75)" />
-                  <line x1="56" y1="70" x2="89" y2="70" stroke="rgba(255,255,255,0.3)" strokeDasharray="3 3" />
-                  <line x1="121" y1="70" x2="154" y2="70" stroke="#60f2ff" />
-                </svg>
-              </div>
-              <div className="qr-col-foot">
-                <a href="#hashchain" className="qr-pill">
-                  Inspect Chain ↗
-                </a>
-              </div>
-            </article>
+            <ScrollReveal direction="up" delayMs={100}>
+              <article className="qr-col">
+                <span className="qr-corner-dot tl" aria-hidden="true" />
+                <span className="qr-corner-dot tr" aria-hidden="true" />
+                <span className="qr-corner-dot bl" aria-hidden="true" />
+                <span className="qr-corner-dot br" aria-hidden="true" />
+                <div>
+                  <h3>Keccak-256 PQ Chain</h3>
+                  <p>
+                    Every billing cycle consumes a single one-time hash preimage verified natively on Shanghai EVM.
+                    Quantum key recovery cannot forge future cycles.
+                  </p>
+                </div>
+                <div className="qr-wireframe" aria-hidden="true">
+                  <svg width="210" height="140" viewBox="0 0 210 140" fill="none">
+                    <rect x="24" y="54" width="32" height="32" stroke="rgba(255,255,255,0.22)" />
+                    <rect x="89" y="54" width="32" height="32" stroke="#ffffff" />
+                    <rect x="154" y="54" width="32" height="32" stroke="rgba(96,242,255,0.75)" />
+                    <line x1="56" y1="70" x2="89" y2="70" stroke="rgba(255,255,255,0.3)" strokeDasharray="3 3" />
+                    <line x1="121" y1="70" x2="154" y2="70" stroke="#60f2ff" />
+                  </svg>
+                </div>
+                <div className="qr-col-foot">
+                  <a href="#hashchain" className="qr-pill">
+                    Inspect Chain ↗
+                  </a>
+                </div>
+              </article>
+            </ScrollReveal>
 
-            <article className="qr-col">
-              <span className="qr-corner-dot tl" aria-hidden="true" />
-              <span className="qr-corner-dot tr" aria-hidden="true" />
-              <span className="qr-corner-dot bl" aria-hidden="true" />
-              <span className="qr-corner-dot br" aria-hidden="true" />
-              <div>
-                <h3>ERC-8004 Payee Gate</h3>
-                <p>
-                  Funds settle exclusively to verified ERC-8004 merchant identities under strict period caps, with a
-                  1-transaction kill switch that sweeps unspent tUSD8 home.
-                </p>
-              </div>
-              <div className="qr-wireframe" aria-hidden="true">
-                <svg width="210" height="140" viewBox="0 0 210 140" fill="none">
-                  <polygon points="105,18 168,52 168,108 105,126 42,108 42,52" stroke="rgba(255,255,255,0.24)" />
-                  <path d="M84 72L98 86L128 56" stroke="#3dd68c" strokeWidth="1.8" />
-                </svg>
-              </div>
-              <div className="qr-col-foot">
-                <Link href="/console#attack-lab" className="qr-pill">
-                  Test /rob ↗
-                </Link>
-              </div>
-            </article>
+            <ScrollReveal direction="diag-right" delayMs={200}>
+              <article className="qr-col">
+                <span className="qr-corner-dot tl" aria-hidden="true" />
+                <span className="qr-corner-dot tr" aria-hidden="true" />
+                <span className="qr-corner-dot bl" aria-hidden="true" />
+                <span className="qr-corner-dot br" aria-hidden="true" />
+                <div>
+                  <h3>ERC-8004 Payee Gate</h3>
+                  <p>
+                    Funds settle exclusively to verified ERC-8004 merchant identities under strict period caps, with a
+                    1-transaction kill switch that sweeps unspent tUSD8 home.
+                  </p>
+                </div>
+                <div className="qr-wireframe" aria-hidden="true">
+                  <svg width="210" height="140" viewBox="0 0 210 140" fill="none">
+                    <polygon points="105,18 168,52 168,108 105,126 42,108 42,52" stroke="rgba(255,255,255,0.24)" />
+                    <path d="M84 72L98 86L128 56" stroke="#3dd68c" strokeWidth="1.8" />
+                  </svg>
+                </div>
+                <div className="qr-col-foot">
+                  <Link href="/console#attack-lab" className="qr-pill">
+                    Test /rob ↗
+                  </Link>
+                </div>
+              </article>
+            </ScrollReveal>
           </div>
         </div>
       </section>
@@ -202,24 +209,26 @@ export default function LandingPage() {
       <section className="qr-spotlight">
         <div className="qr-spotlight-glow" aria-hidden="true" />
         <div className="qr-shell">
-          <div className="qr-spotlight-head" style={{ marginBottom: 0 }}>
-            <h2 className="qr-spotlight-title">
-              <QRelayMark size={32} />
-              <span>QRelay Console</span>
-            </h2>
-            <p className="qr-spotlight-sub" style={{ marginBottom: 28 }}>
-              Arm a gasless EIP-3009 subscription vault, step through one-time post-quantum pulls, and fire live /rob
-              replay and overcharge attacks against QRelay.sol.
-            </p>
-            <div style={{ display: "flex", justifyContent: "center", gap: 12, flexWrap: "wrap" }}>
-              <Link href="/console" className="qr-pill solid">
-                Open Console ↗
-              </Link>
-              <Link href="/console#attack-lab" className="qr-pill">
-                Fire /rob Attacks ↗
-              </Link>
+          <ScrollReveal direction="right">
+            <div className="qr-spotlight-head" style={{ marginBottom: 0 }}>
+              <h2 className="qr-spotlight-title">
+                <QRelayMark size={32} />
+                <span>QRelay Console</span>
+              </h2>
+              <p className="qr-spotlight-sub" style={{ marginBottom: 28 }}>
+                Arm a gasless EIP-3009 subscription vault, step through one-time post-quantum pulls, and fire live /rob
+                replay and overcharge attacks against QRelay.sol.
+              </p>
+              <div style={{ display: "flex", justifyContent: "center", gap: 12, flexWrap: "wrap" }}>
+                <Link href="/console" className="qr-pill solid">
+                  Open Console ↗
+                </Link>
+                <Link href="/console#attack-lab" className="qr-pill">
+                  Fire /rob Attacks ↗
+                </Link>
+              </div>
             </div>
-          </div>
+          </ScrollReveal>
         </div>
       </section>
 
@@ -239,26 +248,28 @@ export default function LandingPage() {
           </div>
 
           <div className="qr-ledger">
-            {PROOF_RECEIPTS.map((r) => (
-              <article key={r.id} className="qr-ledger-row">
-                <div className="qr-ledger-date">{r.date}</div>
-                <div className="qr-ledger-body">
-                  <div>
-                    <h3>{r.title}</h3>
-                    <p>{r.summary}</p>
+            {PROOF_RECEIPTS.map((r, idx) => (
+              <ScrollReveal key={r.id} direction={idx % 2 === 0 ? "left" : "right"} delayMs={idx * 70}>
+                <article className="qr-ledger-row">
+                  <div className="qr-ledger-date">{r.date}</div>
+                  <div className="qr-ledger-body">
+                    <div>
+                      <h3>{r.title}</h3>
+                      <p>{r.summary}</p>
+                    </div>
+                    <div className="qr-ledger-foot">
+                      <span className="qr-ledger-tag">{r.tag}</span>
+                      <Link href="/console" className="qr-pill">
+                        Inspect
+                      </Link>
+                    </div>
                   </div>
-                  <div className="qr-ledger-foot">
-                    <span className="qr-ledger-tag">{r.tag}</span>
-                    <Link href="/console" className="qr-pill">
-                      Inspect
-                    </Link>
+                  <div className={`qr-ledger-thumb ${r.tone}`}>
+                    <span className="qr-ledger-thumb-title">{r.tag}</span>
+                    <span className="qr-ledger-thumb-hash">{r.hash}</span>
                   </div>
-                </div>
-                <div className={`qr-ledger-thumb ${r.tone}`}>
-                  <span className="qr-ledger-thumb-title">{r.tag}</span>
-                  <span className="qr-ledger-thumb-hash">{r.hash}</span>
-                </div>
-              </article>
+                </article>
+              </ScrollReveal>
             ))}
           </div>
         </div>

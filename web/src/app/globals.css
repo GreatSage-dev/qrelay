@@ -890,3 +890,33 @@ p { margin: 0; }
   color: var(--text-2);
   font-variant-numeric: tabular-nums;
 }
+
+/* ---------- Directional Scroll Reveals (Opposing Sides) ---------- */
+.qr-reveal {
+  opacity: 0;
+  will-change: transform, opacity;
+  transition:
+    opacity 620ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 680ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.qr-reveal-left { transform: translate3d(-40px, 0, 0); }
+.qr-reveal-right { transform: translate3d(40px, 0, 0); }
+.qr-reveal-diag-left { transform: translate3d(-32px, 24px, 0); }
+.qr-reveal-diag-right { transform: translate3d(32px, 24px, 0); }
+.qr-reveal-up { transform: translate3d(0, 28px, 0); }
+.qr-reveal.is-visible {
+  opacity: 1;
+  transform: translate3d(0, 0, 0);
+}
+@media (prefers-reduced-motion: reduce) {
+  .qr-reveal,
+  .qr-reveal-left,
+  .qr-reveal-right,
+  .qr-reveal-diag-left,
+  .qr-reveal-diag-right,
+  .qr-reveal-up {
+    opacity: 1;
+    transform: none;
+    transition: none;
+  }
+}
