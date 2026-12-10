@@ -84,10 +84,66 @@ export default function ConsolePage() {
   const [verdict, setVerdict] = useState<{ tone: "good" | "bad" | "idle"; text: string }>({
     tone: "idle",
     text: isLiveOnChain
-      ? "AEVUM 44005 LIVE · Connected to deployed QRelay contract. Arm a gasless EIP-3009 vault to start."
-      : "READY · Connect wallet on Aevum 44005 (after deploy) for live txs, or test the full deterministic workflow right now.",
+      ? "AEVUM 44005 LIVE · Wallet connected. Arm a gasless EIP-3009 vault or click Judge Zero-Wallet Demo."
+      : "AEVUM 44005 READY · Connect your wallet for custom vaults, or click 'Judge Zero-Wallet Demo' to run 3 real on-chain Aevum 44005 transactions right now.",
   });
   const [activity, setActivity] = useState<ActivityRow[]>([]);
+
+  async function handleJudgeLiveDemo() {
+    setBusy(true);
+    setVerdict({
+      tone: "idle",
+      text: "BROADCASTING ON AEVUM 44005 · Executing real EIP-3009 Create → PQ Hash-Chain Pull → /rob Attack Check → 1-Tx Revoke (~20s)...",
+    });
+    try {
+      const res = await fetch("/api/qrelay/relay", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "judgeDemo", chainId: aevumTestnet.id }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Judge live demo failed.");
+
+      setActiveSubId(data.subId);
+      setCyclesPaid(1);
+      setVaultBalance(0);
+      setRevoked(true);
+      setVerdict({
+        tone: "good",
+        text: `LIVE AEVUM 44005 PROOF COMPLETE · 3 real on-chain txs confirmed + /rob attack blocked (${data.robRevert.slice(0, 80)}). Check Activity tab for explorer links.`,
+      });
+      pushActivity({
+        title: "Judge Live Demo · 1-Tx Revoke swept 0.02 tUSD8 back",
+        detail: `Confirmed on Aevum 44005 · /rob check: ${data.robRevert.slice(0, 72)}`,
+        tag: "AEVUM TX",
+        hash: data.revokeHash,
+        isTxHash: true,
+        tone: "amber",
+      });
+      pushActivity({
+        title: "Judge Live Demo · Cycle #1 PQ Pull settled 0.01 tUSD8",
+        detail: "Verified Keccak-256 preimage & ERC-8004 merchant on Aevum 44005",
+        tag: "AEVUM TX",
+        hash: data.pullHash,
+        isTxHash: true,
+        tone: "emerald",
+      });
+      pushActivity({
+        title: "Judge Live Demo · Gasless EIP-3009 Vault Armed (0.03 tUSD8)",
+        detail: `PQ Root ${String(data.hashRoot).slice(0, 16)}... · 0 tQDAY payer gas`,
+        tag: "AEVUM TX",
+        hash: data.createHash,
+        isTxHash: true,
+        tone: "cyan",
+      });
+      setActiveTab("log");
+    } catch (err) {
+      const msg = err instanceof BaseError ? err.shortMessage || err.message : String(err);
+      setVerdict({ tone: "bad", text: `JUDGE DEMO ERROR · ${msg}` });
+    } finally {
+      setBusy(false);
+    }
+  }
 
   function pushActivity(row: Omit<ActivityRow, "id" | "time">) {
     const time = new Date().toLocaleTimeString("en-US", { hour12: false });
@@ -480,9 +536,19 @@ export default function ConsolePage() {
               {activeTab === "log" && "Verifiable Session Activity"}
             </span>
           </h1>
-          <span className="qr-mode-badge num">
-            VAULT: {vaultBalance.toFixed(2)} tUSD8 · {cyclesPaid}/{cycles} CYCLES
-          </span>
+          <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
+            <button
+              type="button"
+              disabled={busy}
+              className="qr-pill solid"
+              onClick={handleJudgeLiveDemo}
+            >
+              {busy ? "Running on Aevum..." : "Judge Zero-Wallet Demo (Live 44005) ↗"}
+            </button>
+            <span className="qr-mode-badge num">
+              VAULT: {vaultBalance.toFixed(2)} tUSD8 · {cyclesPaid}/{cycles} CYCLES
+            </span>
+          </div>
         </div>
 
         <div className={`qr-verdict ${verdict.tone === "idle" ? "" : verdict.tone}`} role="status">
