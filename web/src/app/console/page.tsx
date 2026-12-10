@@ -1,5 +1,6 @@
 "use client";
 
+import { useConnectModal } from "@rainbow-me/rainbowkit";
 import { useMemo, useState } from "react";
 import {
   BaseError,
@@ -43,6 +44,7 @@ const ENV_MERCHANT = (process.env.NEXT_PUBLIC_DEFAULT_MERCHANT ?? "0x07748102883
 
 export default function ConsolePage() {
   const { address, isConnected } = useAccount();
+  const { openConnectModal } = useConnectModal();
   const chainId = useChainId();
   const publicClient = usePublicClient();
   const { signTypedDataAsync } = useSignTypedData();
@@ -53,6 +55,7 @@ export default function ConsolePage() {
   const wrongNetwork = Boolean(isConnected && chainId !== aevumTestnet.id);
   const isLiveOnChain = Boolean(isConnected && address && qrelayAddress && chainId === aevumTestnet.id);
 
+  const [judgeMode, setJudgeMode] = useState(false);
   const [activeTab, setActiveTab] = useState<TabId>("vault");
   const [busy, setBusy] = useState(false);
 
@@ -78,7 +81,7 @@ export default function ConsolePage() {
   const numericCap = Math.max(0.01, Number(cap) || 0.1);
   const numericDeposit = Math.max(numericCap, Number(deposit) || 0.3);
 
-  const [vaultBalance, setVaultBalance] = useState<number>(0.3);
+  const [vaultBalance, setVaultBalance] = useState<number>(0);
   const [cyclesPaid, setCyclesPaid] = useState<number>(0);
   const [revoked, setRevoked] = useState<boolean>(false);
   const [verdict, setVerdict] = useState<{ tone: "good" | "bad" | "idle"; text: string }>({
@@ -475,6 +478,67 @@ export default function ConsolePage() {
     { id: "chain", label: "Hash Chain", icon: <ChainIcon /> },
     { id: "log", label: `Activity (${activity.length})`, icon: <LogIcon /> },
   ];
+
+  if (!isConnected && !judgeMode) {
+    return (
+      <main
+        style={{
+          minHeight: "calc(100dvh - 64px)",
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "center",
+          padding: "48px 18px",
+        }}
+      >
+        <div
+          className="qr-console"
+          style={{
+            maxWidth: 560,
+            textAlign: "center",
+            padding: "44px 36px",
+            display: "flex",
+            flexDirection: "column",
+            alignItems: "center",
+            gap: 18,
+          }}
+        >
+          <QRelayMark size={34} />
+          <span className="qr-bracket" style={{ marginBottom: 0 }}>
+            [ QRELAY CONSOLE · AEVUM 44005 ]
+          </span>
+          <h1 style={{ fontSize: "clamp(26px, 3.6vw, 34px)", lineHeight: 1.15 }}>
+            Connect a wallet or enter Judge Mode
+          </h1>
+          <p style={{ color: "var(--text-muted)", fontSize: 14, maxWidth: "44ch" }}>
+            Manage real gasless EIP-3009 subscriptions on QDay Aevum (chain 44005) with your own wallet, or use Judge
+            Mode to run live on-chain testnet transactions with zero wallet setup.
+          </p>
+          <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "center", gap: 12, marginTop: 8 }}>
+            <button
+              type="button"
+              className="qr-pill solid"
+              onClick={() => openConnectModal?.()}
+            >
+              Connect Wallet
+            </button>
+            <button
+              type="button"
+              className="qr-pill"
+              onClick={() => {
+                setJudgeMode(true);
+                setVerdict({
+                  tone: "idle",
+                  text: "JUDGE MODE ACTIVE · Click 'Judge Zero-Wallet Demo (Live 44005)' to execute 3 real on-chain Aevum transactions + /rob revert.",
+                });
+              }}
+            >
+              For Judges (No Wallet) ↗
+            </button>
+          </div>
+        </div>
+      </main>
+    );
+  }
 
   return (
     <div className="qr-app-layout">
