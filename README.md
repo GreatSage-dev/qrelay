@@ -1,8 +1,8 @@
 # QRelay
 
-**Recurring `tUSD8` subscriptions on QDay Aevum without infinite token approvals.**
+**Subscribe with crypto without ever giving a merchant permission to drain your wallet.**
 
-You fund a vault once with zero gas (`EIP-3009`, `0 tQDAY`) and lock in a 12-cycle `Keccak-256` hash chain. An `ERC-8004` verified merchant pulls up to `maxPerPeriod` per cycle, and one transaction revokes the vault and returns unspent `tUSD8`.
+You fund a `tUSD8` vault once without gas (`EIP-3009`, `0 tQDAY`) and lock in a 12-cycle `Keccak-256` hash chain. An `ERC-8004` verified merchant pulls up to `maxPerPeriod` per cycle, and one `revoke()` transaction returns all unspent `tUSD8` anytime.
 
 **Live App:** https://useqrelay.vercel.app/ · **Console:** https://useqrelay.vercel.app/console
 
@@ -27,14 +27,13 @@ flowchart LR
 | **Cycle 1 PQ Pull** (`0.10 tUSD8`) | `0x0e13e05898087ce6f295f9d68cba74a823b4560abcae79b38c96a7baa4256033` | [Tx](https://explorer-test.qday.info/tx/0x0e13e05898087ce6f295f9d68cba74a823b4560abcae79b38c96a7baa4256033) |
 | **1-Tx Revoke** (`0.20 tUSD8` back) | `0x79c76d74c110063276954e185fd1df2095627d3fd47d293110c9144eb0630ee4` | [Tx](https://explorer-test.qday.info/tx/0x79c76d74c110063276954e185fd1df2095627d3fd47d293110c9144eb0630ee4) |
 
-## Implemented vs. Future
+## Honest Design Boundaries
 
-- **Implemented (`44005`):** `QRelay.sol`, `ERC8004Registry.sol`, `/api/qrelay/relay`, `/console`, and 5 `/rob` reverts (`InvalidPreimage`, `ExceedsPeriodCap`, `PeriodNotElapsed`, `SubscriptionAlreadyRevoked`, `MerchantNotVerified`).
-- **Future:** Swap in-memory relayer rate limits to Redis for mainnet.
+- **Prepaid Vault:** Funds lock upfront (unlike an allowance), but `revoke()` returns 100% of unspent `tUSD8` in 1 tx.
+- **PQ Scope:** `EIP-3009` funding uses standard ECDSA; per-cycle `pull()` authorization uses post-quantum `Keccak-256` hash preimages.
+- **Testnet Scope:** `ERC8004Registry` allows open self-registration for judge testing, and `pull()` is permissionless (zero theft risk since funds only go to `sub.merchant`; mainnet will restrict `pull()` to `merchant`/keeper to prevent `amount = 1` griefing).
 
-## Quickstart & Env Vars
-
-Set `web/.env.local`: `NEXT_PUBLIC_NETWORKS=aevum`, `NEXT_PUBLIC_QRELAY_AEVUM=0xd921d154dEfc65FC83601Abbf3c7D0ff3141fA15`, `RELAYER_PRIVATE_KEY=<key>`.
+## Quickstart
 
 ```bash
 cd contracts && forge test --match-contract QRelayTest -vv && forge test --match-contract QRelayForkTest -vv
